@@ -49,7 +49,11 @@ void rtl8733b_init_hal_spec(PADAPTER adapter)
 	hal_spec->band_cap = BAND_CAP_2G | BAND_CAP_5G;
 	hal_spec->bw_cap = BW_CAP_20M | BW_CAP_40M;
 	hal_spec->port_num = 5;
+#ifdef CONFIG_80211AC_VHT
+	hal_spec->proto_cap = PROTO_CAP_11B | PROTO_CAP_11G | PROTO_CAP_11N | PROTO_CAP_11AC;
+#else
 	hal_spec->proto_cap = PROTO_CAP_11B | PROTO_CAP_11G | PROTO_CAP_11N;
+#endif
 
 	hal_spec->txgi_max = 127;
 	hal_spec->txgi_pdbm = 4;

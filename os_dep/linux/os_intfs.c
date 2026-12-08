@@ -317,7 +317,12 @@ int rtw_bfee_rf_number = 0; /*BeamformeeCapRfNum  Rf path number, 0 for auto, ot
 int rtw_vht_enable = 1; /* 0:disable, 1:enable, 2:force auto enable */
 module_param(rtw_vht_enable, int, 0644);
 
-int rtw_vht_24g_enable = 1; /* 0:disable, 1:enable */
+/*
+ * VHT on 2.4 GHz is a vendor extension (802.11ac is a 5 GHz amendment),
+ * and cfg80211 only advertises VHT on the 5 GHz band. Keep it off by
+ * default so 2.4 GHz stays HT-only, as advertised by the wiphy.
+ */
+int rtw_vht_24g_enable = 0; /* 0:disable, 1:enable */
 module_param(rtw_vht_24g_enable, int, 0644);
 
 int rtw_ampdu_factor = 7;
