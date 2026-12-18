@@ -880,8 +880,8 @@ sint recv_bcast_pn_decache(union recv_frame *precv_frame)
 		 * verified. Storing it can push iv_seq far ahead of the AP's
 		 * real counter, and every genuine broadcast is then dropped as
 		 * a replay for hours: ARP and DHCP stop while unicast works.
-		 * Such a frame is decrypted, and verified, in software later,
-		 * so leave the counter to frames the hardware has decrypted.
+		 * Such a frame is checked in recv_func_posthandle() instead,
+		 * once software decryption has verified it.
 		 */
 		if (!pattrib->bdecrypted)
 			return _SUCCESS;
@@ -4217,12 +4217,14 @@ int recv_func_posthandle(_adapter *padapter, union recv_frame *prframe)
 	struct rx_pkt_attrib *pattrib = &prframe->u.hdr.attrib;
 	struct recv_priv *precvpriv = &padapter->recvpriv;
 	_queue *pfree_recv_queue = &padapter->recvpriv.free_recv_queue;
+	u8 sw_decrypt;
 #ifdef CONFIG_TDLS
 	u8 *psnap_type, *pcategory;
 #endif /* CONFIG_TDLS */
 
 	DBG_COUNTER(padapter->rx_logs.core_rx_post);
 
+	sw_decrypt = pattrib->encrypt && !pattrib->bdecrypted;
 	prframe = decryptor(padapter, prframe);
 	if (prframe == NULL) {
 		#ifdef DBG_RX_DROP_FRAME
@@ -4231,6 +4233,18 @@ int recv_func_posthandle(_adapter *padapter, union recv_frame *prframe)
 		#endif
 		ret = _FAIL;
 		DBG_COUNTER(padapter->rx_logs.core_rx_post_decrypt_err);
+		goto _recv_data_drop;
+	}
+
+	/* group PN of a frame verified by software decryption, see recv_bcast_pn_decache() */
+	if (sw_decrypt && IS_MCAST(pattrib->ra) &&
+	    recv_bcast_pn_decache(prframe) == _FAIL) {
+		#ifdef DBG_RX_DROP_FRAME
+		RTW_INFO("DBG_RX_DROP_FRAME "FUNC_ADPT_FMT" recv_bcast_pn_decache after sw decrypt: drop pkt\n"
+			, FUNC_ADPT_ARG(padapter));
+		#endif
+		rtw_free_recvframe(prframe, pfree_recv_queue);
+		ret = _FAIL;
 		goto _recv_data_drop;
 	}
 
