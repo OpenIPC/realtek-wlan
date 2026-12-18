@@ -873,6 +873,19 @@ sint recv_bcast_pn_decache(union recv_frame *precv_frame)
 	     pattrib->encrypt == _GCMP_ || pattrib->encrypt == _CCMP_256_ ||
 	     pattrib->encrypt == _GCMP_256_) &&
 	    (MLME_IS_STA(padapter))) {
+		/*
+		 * This runs before decryption. A frame the hardware could not
+		 * decrypt (sent under a group key we do not have yet, or under
+		 * the old one around a rekey) carries a PN that nothing has
+		 * verified. Storing it can push iv_seq far ahead of the AP's
+		 * real counter, and every genuine broadcast is then dropped as
+		 * a replay for hours: ARP and DHCP stop while unicast works.
+		 * Such a frame is decrypted, and verified, in software later,
+		 * so leave the counter to frames the hardware has decrypted.
+		 */
+		if (!pattrib->bdecrypted)
+			return _SUCCESS;
+
 		rtw_iv_to_pn((pdata + pattrib->hdrlen), pn, &key_id,
 			     pattrib->encrypt);
 		pkt_pn = RTW_GET_LE64(pn);
